@@ -1,0 +1,8 @@
+[
+  { "label": "Claude Code", "vendor": "Claude", "argv": ["claude"] },
+  { "label": "Claude Code · Opus · high effort", "vendor": "Claude", "argv": ["claude", "--model", "opus", "--effort", "high"] },
+  { "label": "Claude Code · session overview (claude agents)", "vendor": "Claude", "argv": ["claude", "agents"] },
+  { "label": "Codex", "vendor": "Codex", "argv": ["codex"] },
+  { "label": "Codex · high reasoning effort", "vendor": "Codex", "argv": ["codex", "-c", "model_reasoning_effort=high"] },
+  { "label": "Antigravity (agy)", "vendor": "Agy", "argv": ["agy"] }
+]

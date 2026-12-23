@@ -151,12 +151,24 @@ export default class Workbench extends View {
     const jobNames = new Set(this.jobs.map((j) => j.name));
     const out = this.jobs.map((j) => ({
       key: `c:${j.id}`, kind: "job", id: j.id, name: j.name, vendor: j.vendor ?? "Claude", model: j.model,
-      status: j.status, since: j.since, wait: now - j.since, detail: j.detail,
+      status: j.status, since: j.since, wait: now - j.since, detail: j.detail, reason: j.reason ? T.why[j.reason] ?? j.reason : "",
     }));
     if (!this.config?.demo) {
       // What each terminal reported as the reason it is blocked (permission, question, ...).
       const reports = new Map(terminals().map((k) => [k.address, k.report]));
       const why = (address) => { const kind = reports.get(address)?.kind; return kind ? T.why[kind] ?? T.asksKind(kind) : T.asks; };
+      // A session whose state file does not say it is waiting, shown in a tab that does: trust the tab.
+      const paneOf = new Map();
+      for (const a of agents()) {
+        if (a.app !== "claude-code") continue;
+        const t = clean(a.title);
+        if (!paneOf.has(t) || a.status === "blocked") paneOf.set(t, a);
+      }
+      for (const r of out) {
+        const a = paneOf.get(r.name);
+        if (r.status !== "blocked" && a?.status === "blocked") { r.status = "blocked"; r.reason = why(a.address); }
+        if (r.status === "blocked" && r.reason) r.detail = [r.reason, r.detail].filter(Boolean).join(" · ");
+      }
       for (const a of agents()) {
         const title = clean(a.title);
         // A Claude terminal that is showing one of the background sessions: already listed above.

@@ -55,7 +55,18 @@ def jobs(now, done_hours):
         if not state or not d.get('name'):
             continue
         upd = ms(d.get('updatedAt') or '') or int(os.path.getmtime(path) * 1000)
-        status = 'working' if tempo == 'active' else ('blocked' if state == 'blocked' else 'done')
+        # Waiting for you: state or tempo is blocked, or `needs` is set. A permission prompt is
+        # state=working, tempo=blocked, needs="approve ..."; only a question in text is state=blocked.
+        needs = (d.get('needs') or '').replace('\n', ' ').strip()
+        if state == 'blocked' or tempo == 'blocked' or needs:
+            status = 'blocked'
+        elif state == 'working':
+            status = 'working'
+        else:
+            status = 'done'
+        reason = ''
+        if status == 'blocked':
+            reason = 'permission' if needs.lower().startswith('approve') else needs[:80]
         if status == 'done' and now - upd > done_hours * 3600 * 1000:
             older += 1
             continue
@@ -63,7 +74,7 @@ def jobs(now, done_hours):
             'id': d.get('daemonShort') or os.path.basename(os.path.dirname(path)),
             'name': d['name'], 'status': status, 'since': upd,
             'detail': (d.get('detail') or '').replace('\n', ' ')[:160],
-            'model': model(d),
+            'model': model(d), 'reason': reason,
         })
     return out, older
 

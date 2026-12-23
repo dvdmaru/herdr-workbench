@@ -1,6 +1,7 @@
 // Workbench: one list of everything your agents are doing, whichever vendor runs them.
 // Claude Code background sessions plus every Codex / Antigravity / other agent in Herdr.
-// Whoever is waiting for you is on top, with how long they have waited.
+// Whoever is waiting for you is on top, with why and how long they have waited. A waiting
+// row pulses and sends one notification the moment the wait starts.
 // Up/Down to pick (it wraps around), Enter to go there, N to start new work, R to refresh.
 // Two ways to show it: a pop-up panel (bind a key to mod.open:workbench), or docked in
 // a layout's sidebar with props { docked: true }.
@@ -15,6 +16,8 @@ import { agents, terminals, spaces, exec, run, theme, props, closeOverlay, openO
 const MOD = "workbench"; // this folder's name under mods/
 const REFRESH_MS = 15000;
 const STALE_MS = 6 * 3600 * 1000; // quota older than this is marked as old
+const FRESH_MS = 10 * 60 * 1000; // only a wait younger than this gets the "just started waiting" notification
+const PULSE_MS = 1300; // one pulse of a waiting row's background
 const SECTIONS = ["blocked", "working", "done", "idle"];
 const VENDOR = { "claude-code": "Claude", claude: "Claude", codex: "Codex", gemini: "Gemini", antigravity: "Agy", agy: "Agy" };
 // Vendor colors are fixed so they read apart from the status colors.
@@ -34,6 +37,8 @@ const TEXT = {
     old: (s) => ` (as of ${s} ago)`, noQuota: "weekly quota not available", pick: "Pick one to start in a new tab",
     hint: "↑↓ pick   Enter open   N new   R refresh", hintNew: "↑↓ pick   Enter start   Esc back",
     nagTitle: "Work is waiting for you", nagBody: (name, vendor, s) => `${name} (${vendor}) has waited ${s}`,
+    nowTitle: (name) => `${name} needs you`, asks: "is waiting for your reply", asksKind: (k) => `is waiting for you (${k})`, helperAsks: "started by another agent",
+    why: { permission: "asks you to approve an action", question: "asked you a question", input: "is waiting for your input", plan: "wants you to review a plan", error: "hit an error" },
   },
   "zh-TW": {
     title: "工作台", newTitle: "開新工作", waiting: (n) => `${n} 個在等你`, none: "沒有人在等你",
@@ -44,6 +49,8 @@ const TEXT = {
     old: (s) => `（${s}前的數字）`, noQuota: "週額度讀不到", pick: "選一個，會在新分頁開始",
     hint: "↑↓ 選　Enter 開　N 新工作　R 更新", hintNew: "↑↓ 選　Enter 開　Esc 返回",
     nagTitle: "有工作在等你", nagBody: (name, vendor, s) => `${name}（${vendor}）已經等了 ${s}`,
+    nowTitle: (name) => `${name} 在等你`, asks: "在等你回覆", asksKind: (k) => `在等你（${k}）`, helperAsks: "別的 agent 叫出來的",
+    why: { permission: "要你同意一個動作", question: "問了你一個問題", input: "在等你輸入", plan: "要你看過計畫", error: "出錯了，要你看一下" },
   },
   "zh-CN": {
     title: "工作台", newTitle: "开新工作", waiting: (n) => `${n} 个在等你`, none: "没有人在等你",
@@ -54,6 +61,8 @@ const TEXT = {
     old: (s) => `（${s}前的数字）`, noQuota: "周额度读不到", pick: "选一个，会在新标签页开始",
     hint: "↑↓ 选　Enter 开　N 新工作　R 刷新", hintNew: "↑↓ 选　Enter 开　Esc 返回",
     nagTitle: "有工作在等你", nagBody: (name, vendor, s) => `${name}（${vendor}）已经等了 ${s}`,
+    nowTitle: (name) => `${name} 在等你`, asks: "在等你回复", asksKind: (k) => `在等你（${k}）`, helperAsks: "别的 agent 叫出来的",
+    why: { permission: "要你同意一个动作", question: "问了你一个问题", input: "在等你输入", plan: "要你看过计划", error: "出错了，要你看一下" },
   },
 };
 
@@ -145,6 +154,9 @@ export default class Workbench extends View {
       status: j.status, since: j.since, wait: now - j.since, detail: j.detail,
     }));
     if (!this.config?.demo) {
+      // What each terminal reported as the reason it is blocked (permission, question, ...).
+      const reports = new Map(terminals().map((k) => [k.address, k.report]));
+      const why = (address) => { const kind = reports.get(address)?.kind; return kind ? T.why[kind] ?? T.asksKind(kind) : T.asks; };
       for (const a of agents()) {
         const title = clean(a.title);
         // A Claude terminal that is showing one of the background sessions: already listed above.
@@ -155,7 +167,8 @@ export default class Workbench extends View {
           name: a.pane_name || title || tab || a.address,
           vendor: VENDOR[a.app] ?? VENDOR[a.program?.key] ?? a.program?.name ?? a.app ?? "agent", model: "",
           status: a.status, since: a.since, wait: a.since == null ? null : now - a.since,
-          detail: [a.space_name, tab].filter(Boolean).join(" / "),
+          detail: [a.status === "blocked" ? why(a.address) : "", [a.space_name, tab].filter(Boolean).join(" / ")].filter(Boolean).join(" · "),
+          reason: a.status === "blocked" ? why(a.address) : "",
         });
       }
       // Agents another agent started without a pane of their own (hc run): not in agents().
@@ -170,7 +183,9 @@ export default class Workbench extends View {
           key: `h:${k.address}`, kind: "helper", address: k.address,
           name: k.name || k.template || k.address,
           vendor: VENDOR[k.agent ?? k.report?.app] ?? VENDOR[k.program?.key] ?? k.program?.name ?? "agent", model: "",
-          status, since: this.firstSeen[mark], wait: now - this.firstSeen[mark], detail: T.helper,
+          status, since: this.firstSeen[mark], wait: now - this.firstSeen[mark],
+          detail: status === "blocked" ? `${why(k.address)} · ${T.helperAsks}` : T.helper,
+          reason: status === "blocked" ? why(k.address) : "",
         });
       }
     }
@@ -190,15 +205,23 @@ export default class Workbench extends View {
     return out.filter((r) => !drop.has(r.key));
   }
 
-  // One notification per wait once it passes nagHours (shared by the docked and pop-up copies).
+  // Two notifications per wait at most: one when it starts, one once it passes nagHours.
+  // Both are marked in shared state so the docked and pop-up copies do not both send them.
   nag() {
     const T = this.t();
     const limit = (this.config?.nagHours ?? 2) * 3600 * 1000;
     const waiting = this.rows().filter((r) => r.status === "blocked");
     setBadge(waiting.length ? String(waiting.length) : null);
-    if (this.config?.demo || limit <= 0) return;
+    if (this.config?.demo) return;
     for (const r of waiting) {
-      if (r.wait == null || r.wait < limit) continue;
+      if (this.config?.notifyAtOnce !== false && r.wait != null && r.wait < FRESH_MS) {
+        const first = `workbench.now:${r.key}:${r.since}`;
+        if (!shared(first)) {
+          setShared(first, true);
+          notify({ title: T.nowTitle(r.name), body: `${r.vendor}: ${r.reason || r.detail || T.asks}`, level: "warning" });
+        }
+      }
+      if (limit <= 0 || r.wait == null || r.wait < limit) continue;
       const mark = `workbench.nag:${r.key}:${r.since}`;
       if (shared(mark)) continue;
       setShared(mark, true);
@@ -312,7 +335,8 @@ export default class Workbench extends View {
     const tile = (r) => {
       const vc = VENDOR_COLOR[r.vendor] ?? t.dim;
       const blocked = r.status === "blocked";
-      return div().id(`rail-${r.key}`).flex_none().size(26).rounded(7).border(2).border_color(vc).bg(blocked ? t.blocked + "33" : t.chrome + "00")
+      return div().id(`rail-${r.key}`).flex_none().size(26).rounded(7).border(2).relative().border_color(vc).bg(blocked ? t.blocked + "1a" : t.chrome + "00")
+        .when(blocked, (el) => el.child(div().absolute().inset_0().rounded(5).bg(t.blocked + "66").loop("opacity", { from: 0, to: 1, period: PULSE_MS })))
         .flex().items_center().justify_center().cursor_pointer().hover((s) => s.bg(t.hover))
         .on_click(() => this.open(r))
         .child(blocked
@@ -355,8 +379,11 @@ export default class Workbench extends View {
       const on = r.key === this.selected && !docked;
       const late = r.status === "blocked" && r.wait != null && limit > 0 && r.wait >= limit;
       const vc = VENDOR_COLOR[r.vendor] ?? t.dim;
-      return h_flex().id(`row-${r.key}`).pr(10).rounded(6).cursor_pointer()
-        .bg(on ? t.selected : t.chrome + "00").hover((s) => s.bg(on ? t.selected : t.hover))
+      const pulse = r.status === "blocked" && !on;
+      return h_flex().id(`row-${r.key}`).relative().pr(10).rounded(6).cursor_pointer()
+        .bg(on ? t.selected : pulse ? t.blocked + "14" : t.chrome + "00").hover((s) => s.bg(on ? t.selected : t.hover))
+        // A waiting row pulses: a tinted layer animated natively, never with a timer.
+        .when(pulse, (el) => el.child(div().absolute().inset_0().rounded(6).bg(t.blocked + "4d").loop("opacity", { from: 0, to: 1, period: PULSE_MS })))
         .on_click((_e, cx) => { this.selected = r.key; this.open(r); cx.notify(); })
         .child(div().flex_none().self_stretch().w(3).my(5).ml(3).mr(6).rounded(2).bg(vc)) // vendor stripe
         .child(v_flex().flex_1().min_w(0).py(6).gap(2)

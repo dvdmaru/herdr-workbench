@@ -27,7 +27,7 @@ Vendor colors are fixed so they never look like a status: Claude `#D97757`, Code
 
 ## How it behaves
 
-- **blocked**: section "Needs you", sorted longest wait first. Once the wait passes `nagHours` (default 2) the time turns semibold in the blocked color and one warning notification is sent for that wait.
+- **blocked**: section "Needs you", sorted longest wait first. The second line starts with the reason, from the `kind` the agent reported: permission reads "asks you to approve an action". The row has a 8% tint of the blocked color and, above it, a 30% layer whose opacity loops from 0 to 1 every 1300ms, so the row pulses. The picked row does not pulse. One warning notification is sent when the wait starts (only for waits younger than 10 minutes, so opening Herdr does not send a burst). Once the wait passes `nagHours` (default 2) the time turns semibold in the blocked color and one more notification is sent.
 - **working**, **done**, **idle**: most recent first. Only the 12 newest done rows are shown (6 when docked); the rest are counted in the "older" line.
 - The window badge shows the number waiting, or nothing.
 - Up / Down or K / J pick a row and wrap around at both ends. The list scrolls to keep the picked row in view.
@@ -62,7 +62,9 @@ Vendor colors are fixed so they never look like a status: Claude `#D97757`, Code
 - Terminal titles start with status glyphs. Strip leading non-letter characters before comparing a title to a session name.
 - To go back to a session, compare terminal titles first. Tab names alone miss unnamed tabs and a second tab gets opened.
 - Focus is not free at the moment a pop-up opens. Call `focus()` in `init`, then again after 150ms and 600ms, or the keys go to the pane behind it.
-- The notification must fire once per wait, not once per copy of the mod. Mark it with `setShared("workbench.nag:<key>:<since>")`.
+- The notification must fire once per wait, not once per copy of the mod. Mark it with `setShared("workbench.nag:<key>:<since>")`, and `workbench.now:<key>:<since>` for the one sent at the start.
+- Pulse with `.loop("opacity", { from: 0, to: 1, period: 1300 })` on a layer that is `absolute().inset_0()` inside a `relative()` row. A timer that flips a flag and calls `cx.notify()` redraws the whole window and did not animate in testing.
+- The reason comes from `terminals()`: each entry's `report.kind`. `agents()` entries carry no reason, so look the address up there.
 - Scroll to the picked row by its index among all rendered children (headings included), not its index among rows.
 - A docked copy learns its width from `on_size_change`. Until the first call, draw the wide version.
 - A mod folder under another name must change the `MOD` constant in `main.js`, which builds the path to `collect.py`.
@@ -77,5 +79,5 @@ Vendor colors are fixed so they never look like a status: Claude `#D97757`, Code
 - Up on the first row picks the last row; Down on the last row picks the first.
 - Enter on a Claude session that is already open in a tab focuses that tab, and the number of terminals stays the same.
 - N lists the presets; Enter on one opens a new tab running it.
-- An agent that asks a question moves to "Needs you" within 15 seconds and the window badge shows the count.
+- An agent that asks for permission moves to "Needs you" within 15 seconds with its reason on the second line, its row pulses, the window badge shows the count and one notification appears.
 - With `"lang": "zh-TW"` every label is in Traditional Chinese.

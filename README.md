@@ -11,7 +11,8 @@ Workbench is a mod (an add-on panel) for [Herdr](https://herdr.dev). It was made
 ## What it does
 
 - **One list for every agent.** Claude Code background sessions, plus every Codex, Antigravity or other agent open in Herdr.
-- **Waiting first.** Work that needs you is on top, longest wait first, with the wait time. After 2 hours you get one notification.
+- **Waiting first.** Work that needs you is on top, longest wait first, with the reason ("asks you to approve an action") and the wait time.
+- **Hard to miss.** A waiting row pulses red. You get one notification the moment the wait starts and one more after 2 hours.
 - **Two kinds of color.** The stripe on the left is the vendor (Claude orange, Codex green, Antigravity blue). The dot is the status (needs you, working, done, idle).
 - **Keyboard only.** Up and Down to pick, Enter to go there. The selection wraps around: Up from the top lands on the bottom.
 - **Back to the same window.** Enter takes you to the tab that already shows that session. It opens a new tab only when there is none.
@@ -56,7 +57,8 @@ Edit `mods/workbench/config.json`:
 | Setting | Default | Meaning |
 |---|---|---|
 | `lang` | `"en"` | `"en"`, `"zh-TW"` or `"zh-CN"` |
-| `nagHours` | `2` | Notify after work has waited this many hours. `0` turns it off. |
+| `notifyAtOnce` | `true` | Notify the moment work starts waiting for you |
+| `nagHours` | `2` | Notify again after work has waited this many hours. `0` turns it off. |
 | `doneHours` | `48` | Keep finished Claude sessions in the list for this many hours |
 | `demo` | `false` | `true` shows made-up rows, to try the panel or take a screenshot |
 

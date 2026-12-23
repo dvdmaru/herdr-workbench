@@ -1,5 +1,6 @@
 {
   "lang": "en",
+  "notifyAtOnce": true,
   "nagHours": 2,
   "doneHours": 48,
   "demo": false

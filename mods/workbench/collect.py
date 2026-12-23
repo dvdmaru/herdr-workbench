@@ -117,8 +117,8 @@ def demo(now):
     """Made-up rows for screenshots and for trying the panel without any sessions."""
     m, h = 60 * 1000, 3600 * 1000
     rows = [
-        ('Client newsletter', 'blocked', 3 * h + 20 * m, 'opus', 'Draft is ready. Which subject line do you prefer, A or B?', 'Claude'),
-        ('Invoice checker', 'blocked', 25 * m, '', 'Needs approval to read the March export', 'Codex'),
+        ('Client newsletter', 'blocked', 3 * h + 20 * m, 'opus', 'asked you a question · Which subject line do you prefer, A or B?', 'Claude'),
+        ('Invoice checker', 'blocked', 25 * m, '', 'asks you to approve an action · read the March export', 'Codex'),
         ('Website copy review', 'working', 1 * m, 'opus', 'Checking the pricing page against the style guide', 'Claude'),
         ('Travel plan', 'working', 4 * m, '', 'Comparing three train routes', 'Agy'),
         ('Podcast notes', 'done', 35 * m, 'sonnet', 'Episode 12 summary saved, three quotes picked', 'Claude'),
